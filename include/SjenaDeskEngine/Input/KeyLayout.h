@@ -87,11 +87,11 @@ typedef unsigned long long SjenaKeyMask;
 typedef enum MouseEvent : unsigned char{
     SJENA_MOUSE_NULL                = 0,
     SJENA_MOUSE_STATE_LEFT          = 1<<0,
-    SJENA_MOUSE_STATE_MIDDLE        = 1<<1,
-    SJENA_MOUSE_STATE_RIGHT         = 1<<2,
+    SJENA_MOUSE_STATE_RIGHT         = 1<<1,
+    SJENA_MOUSE_STATE_MIDDLE        = 1<<2,
     SJENA_MOUSE_EVENT_DOWN_LEFT     = 1<<3,
-    SJENA_MOUSE_EVENT_DOWN_MIDDLE   = 1<<4,
-    SJENA_MOUSE_EVENT_DOWN_RIGHT    = 1<<5,
+    SJENA_MOUSE_EVENT_DOWN_RIGHT    = 1<<4,
+    SJENA_MOUSE_EVENT_DOWN_MIDDLE   = 1<<5,
     SJENA_MOUSE_EVENT_SENSOR        = 1<<6,
     SJENA_MOUSE_EVENT_SCROLL        = 1<<7
 }MouseEvent;

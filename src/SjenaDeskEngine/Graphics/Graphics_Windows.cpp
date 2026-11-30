@@ -97,9 +97,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		case WM_KILLFOCUS:
 			code = MSG_WINDOW_KILLFOCUS;
 		break;
-		case WM_ACTIVATE:
-			code = MSG_WINDOW_ACTIVATE;
-		break;
 		case WM_PAINT:
 			code = MSG_WINDOW_PAINT;
 		break;
@@ -196,13 +193,19 @@ unsigned char Window::set_pos(iVec2 pos){
 	return 0;
 }
 unsigned char Window::handler(){
-	MSG msg;
-    // Keep Windows Thread alive
-    while (GetMessage(&msg, nullptr, 0, 0)>0) {
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-        if(msg.message == WM_QUIT)return 1;
-    }
+	DWORD timeout = 10; //ms
+	for(;;){
+		DWORD r = MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+		MSG msg;
+    	// Keep Windows Thread alive
+    	while (PeekMessage(&msg, this->hwnd, 0, 0, PM_REMOVE)) {
+			if(msg.message == WM_QUIT)return 1;
+        	TranslateMessage(&msg);
+        	DispatchMessage(&msg);
+    	}
+	}
+	
     return 0;
 }
 

@@ -177,13 +177,13 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
             case RIM_TYPEMOUSE: {
                 // Mouse Buttons
                 const USHORT usButtonFlags = ri.data.mouse.usButtonFlags;
-                if(usButtonFlags & RI_MOUSE_BUTTON_1_DOWN) this->mouse.events |= SJENA_MOUSE_STATE_LEFT | SJENA_MOUSE_EVENT_DOWN_LEFT;
+                if(usButtonFlags & RI_MOUSE_BUTTON_1_DOWN) this->mouse.events |= (SJENA_MOUSE_STATE_LEFT | SJENA_MOUSE_EVENT_DOWN_LEFT);
                 if(usButtonFlags & RI_MOUSE_BUTTON_1_UP) this->mouse.events = this->mouse.events & ~SJENA_MOUSE_STATE_LEFT;
 
-                if(usButtonFlags & RI_MOUSE_BUTTON_2_DOWN) this->mouse.events |= SJENA_MOUSE_STATE_RIGHT | SJENA_MOUSE_EVENT_DOWN_RIGHT;
+                if(usButtonFlags & RI_MOUSE_BUTTON_2_DOWN) this->mouse.events |= (SJENA_MOUSE_STATE_RIGHT | SJENA_MOUSE_EVENT_DOWN_RIGHT);
                 if(usButtonFlags & RI_MOUSE_BUTTON_2_UP) this->mouse.events = this->mouse.events & ~SJENA_MOUSE_STATE_RIGHT;
 
-                if(usButtonFlags & RI_MOUSE_BUTTON_3_DOWN) this->mouse.events |= SJENA_MOUSE_STATE_MIDDLE | SJENA_MOUSE_EVENT_DOWN_MIDDLE;
+                if(usButtonFlags & RI_MOUSE_BUTTON_3_DOWN) this->mouse.events |= (SJENA_MOUSE_STATE_MIDDLE | SJENA_MOUSE_EVENT_DOWN_MIDDLE);
                 if(usButtonFlags & RI_MOUSE_BUTTON_3_UP) this->mouse.events = this->mouse.events & ~SJENA_MOUSE_STATE_MIDDLE;
 
                 // Mouse Position & Acceleration
@@ -206,6 +206,7 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
                     this->mouse.scroll_y += (short)ri.data.mouse.usButtonData;
                     this->mouse.events |= SJENA_MOUSE_EVENT_SCROLL;
                 }
+                this->header |= SJENA_INPUT_EVENT_MOUSE;
                 break;
             }
             
@@ -215,6 +216,7 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
                 unsigned char e0   = ri.data.keyboard.Flags & RI_KEY_E0;
                 if(e0 && (ri.data.keyboard.MakeCode == 0x2A || ri.data.keyboard.MakeCode == 0x36))break;
                 this->keyboard.callback(api_key_map(ri.data.keyboard.MakeCode | (e0 ? 0x100 : 0)), down);
+                this->header |= SJENA_INPUT_EVENT_KEYBOARD;
                 break;
             }
         
