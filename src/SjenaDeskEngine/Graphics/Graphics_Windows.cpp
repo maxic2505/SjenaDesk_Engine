@@ -199,7 +199,7 @@ unsigned char Window::handler(){
 
 		MSG msg;
     	// Keep Windows Thread alive
-    	while (PeekMessage(&msg, this->hwnd, 0, 0, PM_REMOVE)) {
+    	while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
 			if(msg.message == WM_QUIT)return 1;
         	TranslateMessage(&msg);
         	DispatchMessage(&msg);
