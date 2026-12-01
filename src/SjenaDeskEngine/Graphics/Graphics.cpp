@@ -14,6 +14,10 @@ unsigned char graphic_create_window(Window* window, Window_Message msg, WINDOW_M
 	return (window) ? window->create(msg, flags, name, window_style, x, y, width, height) : 1;
 }
 
+unsigned char graphic_is_empty_window(Window* window){
+	return(window) ? window->is_empty() : 1; // FAHHHH!!! I need a Error Manager...
+}
+
 // Graphic | Show/Hidde a Window | 0 = Success
 unsigned char graphic_set_visibility(Window* window, const unsigned char visibility) {
 	return (window) ? window->set_visibility(visibility) : 1;
@@ -22,6 +26,14 @@ unsigned char graphic_set_visibility(Window* window, const unsigned char visibil
 // Graphic | Set/Change a Window pos. | 0 = Success
 unsigned char graphic_set_pos_window(Window* window, iVec2 pos){
 	return (window) ? window->set_pos(pos) : 1;
+}
+
+unsigned char graphic_get_pos_window(Window* window, iVec2* vec){
+	return (window && vec) ? window->get_pos(vec) : 1;
+}
+
+unsigned char graphic_window_handler(Window* window, unsigned long timeout_ms){
+	return (window) ? window->handler(timeout_ms) : 1;
 }
 
 // Graphic | Destroy a Window | 0 = Success

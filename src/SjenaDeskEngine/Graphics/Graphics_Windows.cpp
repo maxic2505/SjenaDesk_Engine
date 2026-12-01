@@ -165,7 +165,7 @@ unsigned char Window::register_window(const char* class_name){
 
 // Graphic | Creates a Window | 0 = Success
 unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height){
-	if (this->hwnd) return 1;
+	if (!this->is_empty()) return 1;
 	this->hwnd = CreateWindowExA(
 		0,
 		this->class_name,
@@ -173,45 +173,51 @@ unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const ch
 		window_style,
 		x, y, width, height,
 		NULL, NULL, GetModuleHandle(NULL), NULL);
-	if (!this->hwnd) return 1;
+	if (this->is_empty()) return 1;
 	mgr.add(hwnd, msg, flags);
 	return 0;
 }
 
+unsigned char Window::is_empty(){
+	return (this->hwnd && IsWindow(this->hwnd)) ? 0 : 1;
+}
+
 // Graphic | Show/Hidde a Window | 0 = Success
 unsigned char Window::set_visibility(const unsigned char visibility){
-	if (!this->hwnd) return 1;
-	ShowWindow(this->hwnd, (visibility == 1) ? SW_SHOW : SW_HIDE);
+	if (this->is_empty()) return 1;
+	ShowWindow(this->hwnd, (visibility == 0) ? SW_HIDE : SW_SHOW);
 	return 0;
 }
 
 // Graphic | Set/Change a Window pos. | 0 = Success
 unsigned char Window::set_pos(iVec2 pos){
-	if(!this->hwnd)return 1;
+	if(this->is_empty())return 1;
 	SetWindowPos(this->hwnd, NULL, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER);
 	UpdateWindow(this->hwnd);
 	return 0;
 }
-unsigned char Window::handler(){
-	DWORD timeout = 10; //ms
-	for(;;){
-		DWORD r = MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 
-		MSG msg;
-    	// Keep Windows Thread alive
-    	while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-			if(msg.message == WM_QUIT)return 1;
-        	TranslateMessage(&msg);
-        	DispatchMessage(&msg);
-    	}
-	}
+unsigned char Window::get_pos(iVec2* vec){
+	if(this->is_empty())return 1;
+}
+
+unsigned char Window::handler(unsigned long timeout_ms){
+	MsgWaitForMultipleObjectsEx(0, nullptr, timeout_ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+	MSG msg;
+    // Keep Windows Thread alive
+    while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+		if(msg.message == WM_QUIT)return 1;
+    	TranslateMessage(&msg);
+    	DispatchMessage(&msg);
+    }
 	
     return 0;
 }
 
 // Graphic | Destroy a Window | 0 = Success
 unsigned char Window::destroy(){
-	if(this->hwnd && IsWindow(this->hwnd))DestroyWindow(this->hwnd);
+	if(!this->is_empty())DestroyWindow(this->hwnd);
 	mgr.remove(this->hwnd);
 	if(this->class_name){
 		UnregisterClassA(this->class_name, GetModuleHandle(nullptr));
