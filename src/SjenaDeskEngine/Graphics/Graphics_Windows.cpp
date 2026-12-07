@@ -11,50 +11,45 @@ typedef struct HWND_SLOT{
 	WINDOW_MSG_CODE flags;
 }HWND_SLOT;
 
-typedef struct HWND_MGR{
-	HWND_SLOT* data;
-	size_t size;
+#define SJENA_HANDLE_MGR_SLOT_SIZE 8
 
-	Window_Message get_msg_ptr_by_hwnd(const HWND hwnd){
-		if(!data)return NULL;
-		for(size_t i = 0; i<=size;i++){
-			if(data[i].hwnd == hwnd)return data[i].msg_ptr;
-		}
-		return NULL;
+typedef struct HWND_MGR{
+	HWND_SLOT data[SJENA_HANDLE_MGR_SLOT_SIZE];
+	size_t data_count;
+
+	HWND_SLOT* get_slot_by_id(int id){
+		if(id < 0 && id>SJENA_HANDLE_MGR_SLOT_SIZE)return nullptr;
+		return (data[id-1].hwnd != nullptr) ? &data[id-1] : nullptr;
 	}
 	HWND_SLOT* get_slot_by_hwnd(const HWND hwnd){
-		if(!data)return NULL;
-		for(size_t i = 0; i<=size;i++){
+		for(size_t i = 0; i<SJENA_HANDLE_MGR_SLOT_SIZE;i++){
 			if(data[i].hwnd == hwnd)return &data[i];
 		}
-		return NULL;
+		return nullptr;
 	}
-	unsigned char add(HWND hwnd, Window_Message msg_ptr, WINDOW_MSG_CODE flags){
-		if(!hwnd || !msg_ptr) return 1;
-		void* ptr = realloc(data, (size+1) * sizeof(HWND_SLOT));
-		if(!ptr)return 4;
-		((HWND_SLOT*)ptr)[size++] = HWND_SLOT{hwnd, msg_ptr, flags};
-		data = (HWND_SLOT*)ptr;
-		return 0;
+	int add(HWND_SLOT* slot){
+		if(!slot || !slot->hwnd || !slot->msg_ptr || (data_count>=SJENA_HANDLE_MGR_SLOT_SIZE)) return -1;
+		int free_slot_spot = -1;
+		for(int i = 0; i<SJENA_HANDLE_MGR_SLOT_SIZE; i++){
+			if(data[i].hwnd != nullptr) continue;
+			free_slot_spot = i;
+			break;
+		}
+		if(free_slot_spot<0)return -1;
+		data[free_slot_spot] = *slot;
+		data_count++;
+		return (free_slot_spot+1);
 	};
 
-	Window_Message remove(HWND hwnd){
-		Window_Message msg = get_msg_ptr_by_hwnd(hwnd);
-		if(!msg) return NULL;
-		HWND_SLOT* ptr = (HWND_SLOT*)malloc((size-1) * sizeof(HWND_SLOT));
-		int added = 0;
-		for(int i = 0; i<=size; i++){
-			if(data[i].hwnd == hwnd)continue;
-			ptr[added++] = data[i];
-		}
-		free(data);
-		data = ptr;
-		return msg;
+	int remove(HWND hwnd){
+		int id = GetWindowLongPtr(hwnd, GWLP_USERDATA);
+		if(id<2 || id>SJENA_HANDLE_MGR_SLOT_SIZE)return -1;
+		memset(&data[id-1], 0, sizeof(HWND_SLOT));
+		data_count--;
+		return id;
 	}
 	void destroy(){
-		if(data)free(data);
-		data = NULL;
-		size = 0;
+		memset(this, 0, sizeof(HWND_MGR));
 	}
 }HWND_MGR;
 
@@ -65,60 +60,79 @@ HWND_MGR mgr = {0};
 // https://learn.microsoft.com/de-de/windows/win32/api/winuser/nc-winuser-wndproc
 // CALLBACK for Inputs
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-	HWND_SLOT* ptr = mgr.get_slot_by_hwnd(hwnd);
-	if(ptr){
-		WINDOW_MSG_CODE code = MSG_EMPTY;
-		switch (uMsg){
-		//CYCLE
-		case WM_CREATE:
-			code = MSG_CYCLE_CREATE;
-		break;
-		case WM_CLOSE:
-			code = MSG_CYCLE_CLOSE;
-		break;
-		case WM_NCDESTROY:
-			mgr.remove(hwnd);
-			break;
-		case WM_DESTROY:
-			code = MSG_CYCLE_DESTROY;
-			PostQuitMessage(0);
-		break;
+	int id = GetWindowLongPtr(hwnd, GWLP_USERDATA);
 
-		//WINDOW
-		case WM_SIZE:
-			code = MSG_WINDOW_SIZE;
-		break;
-		case WM_MOVE:
-			code = MSG_WINDOW_MOVE;
-		break;
-		case WM_SETFOCUS:
-			code = MSG_WINDOW_SETFOCUS;
-		break;
-		case WM_KILLFOCUS:
-			code = MSG_WINDOW_KILLFOCUS;
-		break;
-		case WM_PAINT:
-			code = MSG_WINDOW_PAINT;
-		break;
-		case WM_ENTERSIZEMOVE:
-			code = MSG_WINDOW_ENTERRESIZE;
-		break;
-		case WM_EXITSIZEMOVE:
-			code = MSG_WINDOW_EXITRESIZE;
-		break;
+	WINDOW_MSG_CODE code = MSG_EMPTY;
+	switch (uMsg){
+	// Internal Handling with mgr
+	case WM_NCCREATE:{
+		// Save data into mgr & Window
+		HWND_SLOT* slot = (HWND_SLOT*)((CREATESTRUCT*)lParam)->lpCreateParams;
+		slot->hwnd = hwnd;
+		int id = mgr.add(slot);
+		if(id<1)return FALSE;
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, id);
+		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+	}
+	case WM_NCDESTROY:{
+		HWND_SLOT* ptr = mgr.get_slot_by_id(id);
+		if(ptr && ptr->flags & MSG_CYCLE_DESTROY)ptr->msg_ptr(MSG_CYCLE_DESTROY, 0, 0);
+		mgr.remove(hwnd);
+		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+	}
+
+	//CYCLE
+	case WM_CREATE:
+		code = MSG_CYCLE_CREATE;
+	break;
+	case WM_CLOSE:
+		code = MSG_CYCLE_CLOSE;
+	break;
+	case WM_DESTROY:
+		PostQuitMessage(0);
+		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+	break;
+
+	//WINDOW
+	case WM_SIZE:
+		code = MSG_WINDOW_SIZE;
+	break;
+	case WM_MOVE:
+		code = MSG_WINDOW_MOVE;
+	break;
+	case WM_SETFOCUS:
+		code = MSG_WINDOW_SETFOCUS;
+	break;
+	case WM_KILLFOCUS:
+		code = MSG_WINDOW_KILLFOCUS;
+	break;
+	case WM_PAINT:
+		code = MSG_WINDOW_PAINT;
+	break;
+	case WM_ENTERSIZEMOVE:
+		code = MSG_WINDOW_ENTERRESIZE;
+	break;
+	case WM_EXITSIZEMOVE:
+		code = MSG_WINDOW_EXITRESIZE;
+	break;
 		
-		// For Text usefull
-		case WM_CHAR:
-			code = MSG_CHAR;
-		break;
+	// For Text usefull
+	case WM_CHAR:
+		code = MSG_CHAR;
+	break;
 		
-		// RAWINPUT
-		case WM_INPUT:
-			code = MSG_INPUT;
-		break;
-		case WM_INPUT_DEVICE_CHANGE: break;
-		default:break;
-		}
+	// RAWINPUT
+	case WM_INPUT:
+		code = MSG_INPUT;
+	break;
+	case WM_INPUT_DEVICE_CHANGE: break;
+	default:break;
+	}
+
+	HWND_SLOT* ptr = mgr.get_slot_by_id(id);
+	if(ptr){
+		if(!(ptr->flags & code))return DefWindowProc(hwnd, uMsg, wParam, lParam);
+
 		WINDOW_RETURN_MSG_CODE response = (WINDOW_RETURN_MSG_CODE)ptr->msg_ptr(code, wParam, (unsigned long long)lParam);
 		switch (response)
 		{
@@ -166,15 +180,18 @@ unsigned char Window::register_window(const char* class_name){
 // Graphic | Creates a Window | 0 = Success
 unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height){
 	if (!this->is_empty()) return 1;
+	HWND_SLOT slot = {0};
+	slot.hwnd = nullptr;
+	slot.msg_ptr = msg;
+	slot.flags = flags;
 	this->hwnd = CreateWindowExA(
 		0,
 		this->class_name,
 		name,
 		window_style,
 		x, y, width, height,
-		NULL, NULL, GetModuleHandle(NULL), NULL);
-	if (this->is_empty()) return 1;
-	mgr.add(hwnd, msg, flags);
+		NULL, NULL, GetModuleHandle(NULL), &slot);
+	if (!this->hwnd) return 1;
 	return 0;
 }
 
@@ -217,12 +234,12 @@ unsigned char Window::handler(unsigned long timeout_ms){
 
 // Graphic | Destroy a Window | 0 = Success
 unsigned char Window::destroy(){
-	if(!this->is_empty())DestroyWindow(this->hwnd);
-	mgr.remove(this->hwnd);
+	if(!this->is_empty()){
+		DestroyWindow(this->hwnd);
+	}
 	if(this->class_name){
 		UnregisterClassA(this->class_name, GetModuleHandle(nullptr));
 		free(this->class_name);
-		this->class_name = nullptr;
 	}
 	memset(this, 0, sizeof(Window));
 	return 0;
