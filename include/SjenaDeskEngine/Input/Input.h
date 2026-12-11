@@ -22,7 +22,7 @@ extern "C"{
 #endif
 
 // DEVICE
-typedef struct Keyboard{
+typedef struct SjenaKeyboard{
     SjenaKeyMask pressed_keys;
     SjenaKeyMask held_keys;
     #ifdef __cplusplus
@@ -34,15 +34,15 @@ typedef struct Keyboard{
 
     unsigned char callback(SjenaKeyCode code, int value);
     #endif
-}Keyboard;
+}SjenaKeyboard;
 
-unsigned char keyboard_get_key(Keyboard* keyboard, const SjenaKeyCode code);
-unsigned char keyboard_get_key_down(Keyboard* keyboard, const SjenaKeyCode code);
+unsigned char sjena_keyboard_get_key(SjenaKeyboard* keyboard, const SjenaKeyCode code);
+unsigned char sjena_keyboard_get_key_down(SjenaKeyboard* keyboard, const SjenaKeyCode code);
 
-unsigned char keyboard_set_key(Keyboard* keyboard, const SjenaKeyCode code, const unsigned char state);
-unsigned char keyboard_set_key_down(Keyboard* keyboard, const SjenaKeyCode code);
+unsigned char sjena_keyboard_set_key(SjenaKeyboard* keyboard, const SjenaKeyCode code, const unsigned char state);
+unsigned char sjena_keyboard_set_key_down(SjenaKeyboard* keyboard, const SjenaKeyCode code);
 
-unsigned char keyboard_callback(Keyboard* keyboard, SjenaKeyCode code, int value);
+unsigned char sjena_keyboard_callback(SjenaKeyboard* keyboard, SjenaKeyCode code, int value);
 // TODO: Mouse.events struct own name with Mask at end
 typedef struct Mouse{
     iVec2 position;

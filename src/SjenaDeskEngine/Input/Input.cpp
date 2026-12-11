@@ -1,21 +1,34 @@
 #include "SjenaDeskEngine/Input/Input.h"
 
-#define POINTER_ERR 0XFF
+#define POINTER_ERR 0
+#define POINTER_ERR_I 1
 
-unsigned char Keyboard::get_key         (const SjenaKeyCode code){return (held_keys & code) ? 1 : 0;}
+/* Sjena/Input/Keyboard:
+    - Checks if "code" is being held and returns false(0) if not.
+    - Multiple Keys inside the parameter "code" act like OR.
+*/
+unsigned char SjenaKeyboard::get_key         (const SjenaKeyCode code){return (held_keys & code) ? 1 : 0;}
 
-unsigned char Keyboard::get_key_down    (const SjenaKeyCode code){return (pressed_keys & code) ? 1 : 0;}
+/* Sjena/Input/Keyboard:
+    - Checks if "code" is pressed and returns false(0) if not.
+    - Multiple Keys inside the parameter "code" act like OR.
+*/
+unsigned char SjenaKeyboard::get_key_down    (const SjenaKeyCode code){return (pressed_keys & code) ? 1 : 0;}
 
-unsigned char Keyboard::set_key(const SjenaKeyCode code, const unsigned char state){
+// Sjena/Input/Keyboard: Sets "code" to "state".
+unsigned char SjenaKeyboard::set_key(const SjenaKeyCode code, const unsigned char state){
     held_keys = (held_keys & ~code) | (state ? code : 0);
     return state;
 }
-unsigned char Keyboard::set_key_down(const SjenaKeyCode code){
+
+// Sjena/Input/Keyboard: Sets "code" to (is Pressed).
+unsigned char SjenaKeyboard::set_key_down(const SjenaKeyCode code){
     pressed_keys |= code;
     return 0;
 }
 
-unsigned char Keyboard::callback(SjenaKeyCode code, int value){
+// Sjena/Input/Keyboard: Handles the Keys.
+unsigned char SjenaKeyboard::callback(SjenaKeyCode code, int value){
     if(code == 0ULL)return 0XFF;
     unsigned char down = value > 0;
     unsigned char was_down = this->get_key(code);
@@ -25,28 +38,46 @@ unsigned char Keyboard::callback(SjenaKeyCode code, int value){
     return (down && !was_down) ? this->set_key_down(code) : 0;
 }
 
-// 0xFF = POINER_ERR
-unsigned char keyboard_get_key(Keyboard* keyboard, const SjenaKeyCode code){
+/* Sjena / Input / Keyboard:
+    - Checks if "code" is being held and returns false(0) if not.
+    - Multiple Keys inside the parameter "code" act like OR.
+    - Returns false(0) if pointer is missing.
+*/
+unsigned char sjena_keyboard_get_key(SjenaKeyboard* keyboard, const SjenaKeyCode code){
     return (keyboard) ? keyboard->get_key(code) : POINTER_ERR;
 }
-// 0xFF = POINER_ERR
-unsigned char keyboard_get_key_down(Keyboard* keyboard, const SjenaKeyCode code){
+
+/* Sjena/Input/Keyboard:
+    - Checks if "code" is pressed and returns false(0) if not.
+    - Multiple Keys inside the parameter "code" act like OR.
+    - Returns false(0) if pointer is missing.
+*/
+unsigned char sjena_keyboard_get_key_down(SjenaKeyboard* keyboard, const SjenaKeyCode code){
     return (keyboard) ? keyboard->get_key_down(code) : POINTER_ERR;
 }
-    
-unsigned char keyboard_set_key(Keyboard* keyboard, const SjenaKeyCode code, const unsigned char state){
-    return (keyboard) ? keyboard->set_key(code, state) : POINTER_ERR;
-}
-unsigned char keyboard_set_key_down(Keyboard* keyboard, const SjenaKeyCode code){
-    return (keyboard) ? keyboard->set_key_down(code) : POINTER_ERR;
+
+/* Sjena/Input/Keyboard:
+    - Sets "code" to "state".
+    - Returns true(1) if pointer is missing.
+*/
+unsigned char sjena_keyboard_set_key(SjenaKeyboard* keyboard, const SjenaKeyCode code, const unsigned char state){
+    return (keyboard) ? keyboard->set_key(code, state) : POINTER_ERR_I;
 }
 
-unsigned char keyboard_callback(Keyboard* keyboard, SjenaKeyCode code, int value){
-    return (keyboard) ? keyboard->callback(code, value) : POINTER_ERR;
+/* Sjena/Input/Keyboard:
+    - Sets "code" to (is Pressed).
+    - Returns true(1) if pointer is missing.
+*/
+unsigned char sjena_keyboard_set_key_down(SjenaKeyboard* keyboard, const SjenaKeyCode code){
+    return (keyboard) ? keyboard->set_key_down(code) : POINTER_ERR_I;
 }
 
-unsigned char is_modifier(SjenaKeyCode code){
-    return (code & MODIFIER_KEYS) ? 1 : 0;
+/* Sjena/Input/Keyboard:
+    - Handles the Keys.
+    - Returns trze(1) if pointer is missing.
+*/
+unsigned char sjena_keyboard_callback(SjenaKeyboard* keyboard, SjenaKeyCode code, int value){
+    return (keyboard) ? keyboard->callback(code, value) : POINTER_ERR_I;
 }
 
 
