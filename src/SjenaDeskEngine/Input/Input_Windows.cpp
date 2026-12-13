@@ -4,6 +4,19 @@
 
 #if defined(_WIN32)
 
+// KEYMAP | SCANCODE WITH TAG
+SjenaKeyCode api_key_map_ex(int code) {
+    switch (code) {
+    case 0x138: return SJENA_KEY_RIGHT_ALT;
+    case 0x15B: return SJENA_KEY_META;
+    case 0x150: return SJENA_KEY_ARROW_DOWN;
+    case 0x14B: return SJENA_KEY_ARROW_LEFT;
+    case 0x14D: return SJENA_KEY_ARROW_RIGHT;
+    case 0x148: return SJENA_KEY_ARROW_UP;
+    default: return SJENA_KEY_NULL;
+    }
+}
+
 // KEYMAP | WINDOWS (SCANCODE)
 SjenaKeyCode api_key_map(int code) {
     switch (code) {
@@ -52,13 +65,6 @@ SjenaKeyCode api_key_map(int code) {
     case 0x38: return SJENA_KEY_LEFT_ALT;
     case 0x01: return SJENA_KEY_ESC;
     case 0x0F: return SJENA_KEY_TAB;
-
-    case 0x138: return SJENA_KEY_RIGHT_ALT;
-    case 0x15B: return SJENA_KEY_META;
-    case 0x150: return SJENA_KEY_ARROW_DOWN;
-    case 0x14B: return SJENA_KEY_ARROW_LEFT;
-    case 0x14D: return SJENA_KEY_ARROW_RIGHT;
-    case 0x148: return SJENA_KEY_ARROW_UP;
 
     case 0x3B: return SJENA_KEY_F1;
     case 0x3C: return SJENA_KEY_F2;
@@ -215,7 +221,7 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
                 unsigned char down = !(ri.data.keyboard.Flags & RI_KEY_BREAK);
                 unsigned char e0   = ri.data.keyboard.Flags & RI_KEY_E0;
                 if(e0 && (ri.data.keyboard.MakeCode == 0x2A || ri.data.keyboard.MakeCode == 0x36))break;
-                this->keyboard.callback(api_key_map(ri.data.keyboard.MakeCode | (e0 ? 0x100 : 0)), down);
+                this->keyboard.callback(e0 ? api_key_map_ex(ri.data.keyboard.MakeCode | 0x100) : api_key_map(ri.data.keyboard.MakeCode), down);
                 this->header |= SJENA_INPUT_EVENT_KEYBOARD;
                 break;
             }
@@ -227,7 +233,7 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
     return 0;
 }
 
-unsigned char Input::handler(){
+void Input::handler(){
     return this->reset();
 }
 
