@@ -5,55 +5,93 @@
 #if defined(_WIN32)
 
 //HWND MANAGER
-typedef struct HWND_SLOT{
+typedef struct SjenaHandleSlot{
 	HWND hwnd;
 	Window_Message msg_ptr;
-	WINDOW_MSG_CODE flags;
-}HWND_SLOT;
+	SJENA_MSG_MASK flags;
+
+	unsigned char isEmpty() {
+		return !(hwnd || msg_ptr);
+	}
+}SjenaHandleSlot;
 
 #define SJENA_HANDLE_MGR_SLOT_SIZE 8
 
 typedef struct HWND_MGR{
-	HWND_SLOT data[SJENA_HANDLE_MGR_SLOT_SIZE];
-	size_t data_count;
+	SjenaHandleSlot* slots;
+	int slot_size;
+	int slots_used;
 
-	HWND_SLOT* get_slot_by_id(int id){
-		if(id < 0 && id>SJENA_HANDLE_MGR_SLOT_SIZE)return nullptr;
-		return (data[id-1].hwnd != nullptr) ? &data[id-1] : nullptr;
+	SjenaHandleSlot* get_slot_by_id(int id){
+		int index = to_index(id);
+		return (index<0 || index>=slot_size || slots[index].isEmpty()) ? nullptr : &slots[index];
 	}
-	HWND_SLOT* get_slot_by_hwnd(const HWND hwnd){
-		for(size_t i = 0; i<SJENA_HANDLE_MGR_SLOT_SIZE;i++){
-			if(data[i].hwnd == hwnd)return &data[i];
+
+	int get_free_slot_index() {
+		// If slots arent made or there are less slots or are same then give up.
+		if (!slots || slot_size <= slots_used)return -1;
+		for (int i = 0; i < slot_size; i++) {
+			if (slots[i].isEmpty())return i;
 		}
-		return nullptr;
+		return -1;
 	}
-	int add(HWND_SLOT* slot){
-		if(!slot || !slot->hwnd || !slot->msg_ptr || (data_count>=SJENA_HANDLE_MGR_SLOT_SIZE)) return -1;
-		int free_slot_spot = -1;
-		for(int i = 0; i<SJENA_HANDLE_MGR_SLOT_SIZE; i++){
-			if(data[i].hwnd != nullptr) continue;
-			free_slot_spot = i;
-			break;
+
+	// Convert a index to ID
+	int to_id(int index) {
+		return index + 1;
+	}
+	// Convert a ID to index
+	int to_index(int id) {
+		return id - 1;
+	}
+	// Add Slot and return ID. If the ID is smaller than 0, the funktion failed.
+	int add(SjenaHandleSlot* slot){
+		if(!slot || !slot->hwnd || !slot->msg_ptr) return -1;
+		int free_slot_index = get_free_slot_index();
+
+		// Make room for new Slot if no Slot is available
+		if (free_slot_index < 0) {
+			SjenaHandleSlot* ptr = (SjenaHandleSlot*)realloc((void*)slots, (slot_size + 1) * sizeof(SjenaHandleSlot));
+			if (!ptr)return -1;
+			memset(ptr + slot_size, 0, sizeof(SjenaHandleSlot));
+			slots = ptr;
+			free_slot_index = slot_size++;
 		}
-		if(free_slot_spot<0)return -1;
-		data[free_slot_spot] = *slot;
-		data_count++;
-		return (free_slot_spot+1);
+
+		slots[free_slot_index] = *slot;
+		slots_used++;
+		// Convert it into the ID and return it.
+		return to_id(free_slot_index);
 	};
 
-	int remove(HWND hwnd){
-		int id = GetWindowLongPtr(hwnd, GWLP_USERDATA);
-		if(id<2 || id>SJENA_HANDLE_MGR_SLOT_SIZE)return -1;
-		memset(&data[id-1], 0, sizeof(HWND_SLOT));
-		data_count--;
-		return id;
+	int remove(int id) {
+		// Get and check index
+		int index = to_index(id);
+		if (index >= slot_size || index < 0)return -1;
+
+		// Reset Slot and update "slots_used"
+		memset(slots + index, 0, sizeof(SjenaHandleSlot));
+		slots_used--;
+
+		// Look for empty slots at the end.
+		int empty_slots = 0;
+		for (int i = slot_size - 1; i >= 0; i--) {
+			if (slots[i].isEmpty())empty_slots++;
+			else break;
+		}
+
+		// Remove Empty Slots at end & update "slots_size"
+		SjenaHandleSlot* ptr = (SjenaHandleSlot*)realloc(&slots, (slot_size - empty_slots) * sizeof(SjenaHandleSlot));
+		if (ptr) {
+			slots = ptr;
+			slot_size -= empty_slots;
+		}
 	}
 	void destroy(){
+		if(slots)free(slots);
 		memset(this, 0, sizeof(HWND_MGR));
 	}
 }HWND_MGR;
-
-Object* objects;
 
 HWND_MGR mgr = {0};
 
@@ -62,7 +100,7 @@ HWND_MGR mgr = {0};
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	int id = GetWindowLongPtr(hwnd, GWLP_USERDATA);
 
-	WINDOW_MSG_CODE code = MSG_EMPTY;
+	SJENA_MSG_MASK code = SJENA_MSG_EMPTY;
 	switch (uMsg){
 	// Internal Handling with mgr
 	case WM_NCCREATE:{
@@ -74,56 +112,54 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		SetWindowLongPtr(hwnd, GWLP_USERDATA, id);
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
 	}
-	case WM_NCDESTROY:{
+	case WM_DESTROY:{
 		HWND_SLOT* ptr = mgr.get_slot_by_id(id);
-		if(ptr && ptr->flags & MSG_CYCLE_DESTROY)ptr->msg_ptr(MSG_CYCLE_DESTROY, 0, 0);
+		if (ptr && ptr->flags & SJENA_MSG_CYCLE_DESTROY)ptr->msg_ptr(SJENA_MSG_CYCLE_DESTROY, 0, 0);
 		mgr.remove(hwnd);
+		PostQuitMessage(0);
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+		break;
 	}
 
 	//CYCLE
 	case WM_CREATE:
-		code = MSG_CYCLE_CREATE;
+		code = SJENA_MSG_CYCLE_CREATE;
 	break;
 	case WM_CLOSE:
-		code = MSG_CYCLE_CLOSE;
-	break;
-	case WM_DESTROY:
-		PostQuitMessage(0);
-		return DefWindowProc(hwnd, uMsg, wParam, lParam);
+		code = SJENA_MSG_CYCLE_CLOSE;
 	break;
 
 	//WINDOW
 	case WM_SIZE:
-		code = MSG_WINDOW_SIZE;
+		code = SJENA_MSG_WINDOW_SIZE;
 	break;
 	case WM_MOVE:
-		code = MSG_WINDOW_MOVE;
+		code = SJENA_MSG_WINDOW_MOVE;
 	break;
 	case WM_SETFOCUS:
-		code = MSG_WINDOW_SETFOCUS;
+		code = SJENA_MSG_FOCUS_SET;
 	break;
 	case WM_KILLFOCUS:
-		code = MSG_WINDOW_KILLFOCUS;
+		code = SJENA_MSG_FOCUS_KILL;
 	break;
 	case WM_PAINT:
-		code = MSG_WINDOW_PAINT;
+		code = SJENA_MSG_WINDOW_PAINT;
 	break;
 	case WM_ENTERSIZEMOVE:
-		code = MSG_WINDOW_ENTERRESIZE;
+		code = SJENA_MSG_WINDOW_ENTERRESIZE;
 	break;
 	case WM_EXITSIZEMOVE:
-		code = MSG_WINDOW_EXITRESIZE;
+		code = SJENA_MSG_WINDOW_EXITRESIZE;
 	break;
 		
 	// For Text usefull
 	case WM_CHAR:
-		code = MSG_CHAR;
+		code = SJENA_MSG_CHAR;
 	break;
 		
-	// RAWINPUT
+	// INPUT
 	case WM_INPUT:
-		code = MSG_INPUT;
+		code = SJENA_MSG_INPUT;
 	break;
 	case WM_INPUT_DEVICE_CHANGE: break;
 	default:break;
@@ -133,12 +169,18 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	if(ptr){
 		if(!(ptr->flags & code))return DefWindowProc(hwnd, uMsg, wParam, lParam);
 
-		WINDOW_RETURN_MSG_CODE response = (WINDOW_RETURN_MSG_CODE)ptr->msg_ptr(code, wParam, (unsigned long long)lParam);
+		SJENA_MSG_MASK response = (SJENA_MSG_MASK)ptr->msg_ptr(code, wParam, (unsigned long long)lParam);
 		switch (response)
 		{
-			case R_MSG_REQUEST_ACCEPT:break;
-			case R_MSG_REQUEST_DENY:break;
-			case R_MSG_CLOSE:PostMessage(hwnd, WM_CLOSE, 0, 0);break;
+			case SJENA_MSG_RETURN_REQUEST_ACCEPT: {
+				// NOTHING TO DO YET
+				break;
+			}
+			case SJENA_MSG_RETURN_REQUEST_DENY: {
+				// NOTHING TO DO YET
+				break;
+			}
+			case SJENA_MSG_RETURN_CLOSE:PostMessage(hwnd, WM_CLOSE, 0, 0);break;
 		}
 	}
 	return DefWindowProc(hwnd, uMsg, wParam, lParam);

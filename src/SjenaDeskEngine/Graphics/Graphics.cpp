@@ -10,7 +10,7 @@ unsigned char graphic_register_window(Window* window, const char* class_name) {
 }
 
 // Graphic | Creates a Window | 0 = Success
-unsigned char graphic_create_window(Window* window, Window_Message msg, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height) {
+unsigned char graphic_create_window(Window* window, Window_Message msg, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height) {
 	return (window) ? window->create(msg, flags, name, window_style, x, y, width, height) : 1;
 }
 

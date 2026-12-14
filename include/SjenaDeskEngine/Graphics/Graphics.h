@@ -59,52 +59,44 @@ typedef struct Object {
 	#endif
 }Object;
 
-// TODO: Refactor WINDOW_(RETURN_)MSG_CODE FOR COSISTENCY & UPDATE callback for better handling
+typedef enum SJENA_MSG_CODE : unsigned long long{
+	SJENA_MSG_EMPTY					= 0ULL,
+	SJENA_MSG_INPUT					= 1ULL<<0,
+	SJENA_MSG_CYCLE_CREATE			= 1ULL<<1,
+	SJENA_MSG_CYCLE_CLOSE			= 1ULL<<2,
+	SJENA_MSG_CYCLE_DESTROY			= 1ULL<<3,
+	SJENA_MSG_CHAR					= 1ULL<<4,
+	SJENA_MSG_WINDOW_MOVE			= 1ULL<<5,
+	SJENA_MSG_WINDOW_SIZE			= 1ULL<<6,
+	SJENA_MSG_WINDOW_PAINT			= 1ULL<<7,
+	SJENA_MSG_WINDOW_ENTERRESIZE	= 1ULL<<8,
+	SJENA_MSG_WINDOW_EXITRESIZE		= 1ULL<<9,
+	SJENA_MSG_FOCUS_ACTIVATE		= 1ULL<<10,
+	SJENA_MSG_FOCUS_SET				= 1ULL<<11,
+	SJENA_MSG_FOCUS_KILL			= 1ULL<<12,
+	SJENA_MSG_RETURN_OK				= 1ULL<<13,
+	SJENA_MSG_RETURN_ERROR			= 1ULL<<14,
+	SJENA_MSG_RETURN_REQUEST_ACCEPT	= 1ULL<<15,
+	SJENA_MSG_RETURN_REQUEST_DENY	= 1ULL<<16,
+	SJENA_MSG_RETURN_CLOSE			= 1ULL<<17
+}SJENA_MSG_CODE;
 
-typedef enum WINDOW_MSG_CODE : unsigned long long{
-	MSG_EMPTY			 = 0ULL,
-	MSG_INPUT			 = 1ULL<<0,
-	MSG_CYCLE_CREATE	 = 1ULL<<1,
-	MSG_CYCLE_CLOSE		 = 1ULL<<2,
-	MSG_CYCLE_DESTROY	 = 1ULL<<3,
-	MSG_CHAR			 = 1ULL<<4,
-	MSG_WINDOW_MOVE		 = 1ULL<<5,
-	MSG_WINDOW_SIZE		 = 1ULL<<6,
-	MSG_WINDOW_PAINT	 = 1ULL<<7,
-	MSG_WINDOW_ACTIVATE	 = 1ULL<<8,
-	MSG_WINDOW_SETFOCUS	 = 1ULL<<9,
-	MSG_WINDOW_KILLFOCUS = 1ULL<<10,
-	MSG_WINDOW_ENTERRESIZE = 1ULL<<11,
-	MSG_WINDOW_EXITRESIZE  = 1ULL<<12,
-	MSG_FOREGROUND		 = 1ULL<<13, 
-	MSG_BACKGROUND		 = 1ULL<<14,
-}WINDOW_MSG_CODE;
+typedef unsigned long long SJENA_MSG_MASK;
 
-typedef enum WINDOW_RETURN_MSG_CODE : unsigned char{
-	R_MSG_OK,
-	R_MSG_ERROR,
-	R_MSG_REQUEST_DENY,
-	R_MSG_REQUEST_ACCEPT,
-	R_MSG_CLOSE,
-}WINDOW_RETURN_MSG_CODE;
+typedef SJENA_MSG_MASK(*Window_Message)(SJENA_MSG_MASK msg, unsigned long long code, unsigned long long data);
 
-typedef unsigned char(*Window_Message)(WINDOW_MSG_CODE msg, unsigned long long code, unsigned long long data);
-
-#define MSG_WINDOW (MSG_WINDOW_MOVE | MSG_WINDOW_SIZE | MSG_WINDOW_PAINT | MSG_WINDOW_ACTIVATE | MSG_WINDOW_SETFOCUS | MSG_WINDOW_KILLFOCUS)
-#define MSG_CYCLE (MSG_CYCLE_CREATE | MSG_CYCLE_CLOSE | MSG_CYCLE_DESTROY)
-#define MSG_FOCUS (MSG_WINDOW_KILLFOCUS | MSG_WINDOW_SETFOCUS | MSG_WINDOW_ACTIVATE)
+#define SJENA_MSG_CYCLE (SJENA_MSG_CYCLE_CREATE | SJENA_MSG_CYCLE_CLOSE | SJENA_MSG_CYCLE_DESTROY)
+#define SJENA_MSG_FOCUS (SJENA_MSG_FOCUS_KILL | SJENA_MSG_FOCUS_SET | SJENA_MSG_FOCUS_ACTIVATE)
+#define SJENA_MSG_RETURN (SJENA_MSG_RETURN_OK | SJENA_MSG_RETURN_ERROR | SJENA_MSG_RETURN_REQUEST_ACCEPT | SJENA_MSG_RETURN_REQUEST_DENY | SJENA_MSG_RETURN_CLOSE)
+#define SJENA_MSG_WINDOW (SJENA_MSG_WINDOW_MOVE | SJENA_MSG_WINDOW_SIZE | SJENA_MSG_WINDOW_PAINT | SJENA_MSG_WINDOW_ENTERRESIZE | SJENA_MSG_WINDOW_EXITRESIZE)
 typedef struct Window {
 	char* class_name;
-
-	#if defined(_WIN32)
 	HWND hwnd;
-	#elif defined(__linux__)
-	void* hwnd;
-	#endif
+
 
 	#ifdef __cplusplus
 	unsigned char register_window	(const char* class_name);
-	unsigned char create			(Window_Message msg, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
+	unsigned char create			(Window_Message msg, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
 	unsigned char is_empty			();
 	unsigned char set_visibility	(const unsigned char visibility);
 	unsigned char set_pos			(iVec2 pos);
@@ -119,7 +111,7 @@ extern "C"{
 #endif
 
 unsigned char graphic_register_window	(Window* window, const char* class_name);
-unsigned char graphic_create_window		(Window* window, Window_Message msg, void* msg_class, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
+unsigned char graphic_create_window		(Window* window, Window_Message msg, void* msg_class, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
 unsigned char graphic_is_empty_window 	(Window* window);
 unsigned char graphic_set_visibility	(Window* window, const unsigned char visibility);
 unsigned char graphic_set_pos_window	(Window* window, iVec2 pos);
