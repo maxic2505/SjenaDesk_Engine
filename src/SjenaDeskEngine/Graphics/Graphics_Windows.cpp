@@ -259,21 +259,24 @@ unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const ch
 }
 
 unsigned char Window::is_empty(){
-	return (this->hwnd && IsWindow(this->hwnd)) ? 0 : 1;
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	return (slot) ? 0 : 1;
 }
 
 // Graphic | Show/Hidde a Window | 0 = Success
 unsigned char Window::set_visibility(const unsigned char visibility){
-	if (this->is_empty()) return 1;
-	ShowWindow(this->hwnd, (visibility == 0) ? SW_HIDE : SW_SHOW);
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	if(!slot) return 1;
+	ShowWindow(slot->hwnd, (visibility == 0) ? SW_HIDE : SW_SHOW);
 	return 0;
 }
 
 // Graphic | Set/Change a Window pos. | 0 = Success
 unsigned char Window::set_pos(iVec2 pos){
-	if(this->is_empty())return 1;
-	SetWindowPos(this->hwnd, NULL, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER);
-	UpdateWindow(this->hwnd);
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	if(!slot)return 1;
+	SetWindowPos(slot->hwnd, NULL, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER);
+	UpdateWindow(slot->hwnd);
 	return 0;
 }
 
@@ -297,9 +300,8 @@ unsigned char Window::handler(unsigned long timeout_ms){
 
 // Graphic | Destroy a Window | 0 = Success
 unsigned char Window::destroy(){
-	if(!this->is_empty()){
-		DestroyWindow(this->hwnd);
-	}
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	if(!slot)DestroyWindow(slot->hwnd);
 	if(this->class_name){
 		UnregisterClassA(this->class_name, GetModuleHandle(nullptr));
 		free(this->class_name);
