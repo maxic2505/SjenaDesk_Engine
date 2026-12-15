@@ -44,6 +44,7 @@ typedef struct HWND_MGR{
 	int to_index(int id) {
 		return id - 1;
 	}
+	
 	// Add Slot and return ID. If the ID is smaller than 0, the funktion failed.
 	int add(SjenaHandleSlot* slot){
 		if(!slot || !slot->hwnd || !slot->msg_ptr) return -1;
@@ -57,12 +58,20 @@ typedef struct HWND_MGR{
 			slots = ptr;
 			free_slot_index = slot_size++;
 		}
-
+		
+		// Copy the data into the free slot
 		slots[free_slot_index] = *slot;
 		slots_used++;
+		
 		// Convert it into the ID and return it.
 		return to_id(free_slot_index);
-	};
+	}
+
+	// Free slots & reset everything to 0;
+	void destroy(){
+		if(slots)free(slots);
+		memset(this, 0, sizeof(HWND_MGR));
+	}
 
 	int remove(int id) {
 		// Get and check index
@@ -73,23 +82,32 @@ typedef struct HWND_MGR{
 		memset(slots + index, 0, sizeof(SjenaHandleSlot));
 		slots_used--;
 
-		// Look for empty slots at the end.
+		// Look for empty slots at the end. If not found, stop and return, else continue.
 		int empty_slots = 0;
 		for (int i = slot_size - 1; i >= 0; i--) {
 			if (slots[i].isEmpty())empty_slots++;
-			else break;
+			else{
+				if(empty_slot == 0)return id;
+				else break;
+			}
 		}
 
-		// Remove Empty Slots at end & update "slots_size"
-		SjenaHandleSlot* ptr = (SjenaHandleSlot*)realloc(&slots, (slot_size - empty_slots) * sizeof(SjenaHandleSlot));
+		int new_slots_size = slot_size - empty_slots;
+
+		// Reset mgr if new size is smaller than 1.
+		if(new_slots_size < 1){
+			destroy();
+			return id;
+		}
+
+		// Resize Slots to new Size smaller size or not if it failed because it still must works.
+		SjenaHandleSlot* ptr = (SjenaHandleSlot*)realloc(&slots, new_slots_size * sizeof(SjenaHandleSlot));
 		if (ptr) {
 			slots = ptr;
 			slot_size -= empty_slots;
 		}
-	}
-	void destroy(){
-		if(slots)free(slots);
-		memset(this, 0, sizeof(HWND_MGR));
+
+		return id;
 	}
 }HWND_MGR;
 
@@ -105,7 +123,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	// Internal Handling with mgr
 	case WM_NCCREATE:{
 		// Save data into mgr & Window
-		HWND_SLOT* slot = (HWND_SLOT*)((CREATESTRUCT*)lParam)->lpCreateParams;
+		SjenaHandleSlot* slot = (SjenaHandleSlot*)((CREATESTRUCT*)lParam)->lpCreateParams;
 		slot->hwnd = hwnd;
 		int id = mgr.add(slot);
 		if(id<1)return FALSE;
@@ -113,12 +131,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
 	}
 	case WM_DESTROY:{
-		HWND_SLOT* ptr = mgr.get_slot_by_id(id);
+		SjenaHandleSlot* ptr = mgr.get_slot_by_id(id);
 		if (ptr && ptr->flags & SJENA_MSG_CYCLE_DESTROY)ptr->msg_ptr(SJENA_MSG_CYCLE_DESTROY, 0, 0);
-		mgr.remove(hwnd);
-		PostQuitMessage(0);
+		mgr.remove(id);
+		if(!mgr.slots)PostQuitMessage(0);
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
-		break;
 	}
 
 	//CYCLE
@@ -165,7 +182,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	default:break;
 	}
 
-	HWND_SLOT* ptr = mgr.get_slot_by_id(id);
+	SjenaHandleSlot* ptr = mgr.get_slot_by_id(id);
 	if(ptr){
 		if(!(ptr->flags & code))return DefWindowProc(hwnd, uMsg, wParam, lParam);
 
@@ -180,7 +197,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 				// NOTHING TO DO YET
 				break;
 			}
-			case SJENA_MSG_RETURN_CLOSE:PostMessage(hwnd, WM_CLOSE, 0, 0);break;
+			case SJENA_MSG_RETURN_CLOSE:{
+				PostMessage(hwnd, WM_CLOSE, 0, 0);
+				break;
+			}
+			default: break;
 		}
 	}
 	return DefWindowProc(hwnd, uMsg, wParam, lParam);
@@ -226,14 +247,14 @@ unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const ch
 	slot.hwnd = nullptr;
 	slot.msg_ptr = msg;
 	slot.flags = flags;
-	this->hwnd = CreateWindowExA(
+	HWND hwnd = CreateWindowExA(
 		0,
 		this->class_name,
 		name,
 		window_style,
 		x, y, width, height,
 		NULL, NULL, GetModuleHandle(NULL), &slot);
-	if (!this->hwnd) return 1;
+	if (!hwnd) return 1;
 	return 0;
 }
 
