@@ -100,8 +100,11 @@ typedef struct Window {
 	unsigned char create			(Window_Message msg, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
 	unsigned char is_empty			();
 	unsigned char set_visibility	(const unsigned char visibility);
+	unsigned char is_visible		();
 	unsigned char set_pos			(iVec2 pos);
+	unsigned char set_size			(iVec2 size);
 	unsigned char get_pos			(iVec2* vec);
+	unsigned char get_size			(iVec2* vec);
 	unsigned char handler			(unsigned long timeout_ms);
 	unsigned char destroy			();
 	#endif
@@ -115,8 +118,11 @@ unsigned char graphic_register_window	(Window* window, const char* class_name);
 unsigned char graphic_create_window		(Window* window, Window_Message msg, void* msg_class, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height);
 unsigned char graphic_is_empty_window 	(Window* window);
 unsigned char graphic_set_visibility	(Window* window, const unsigned char visibility);
+unsigned char graphic_is_visible		(Window* window);
 unsigned char graphic_set_pos_window	(Window* window, iVec2 pos);
+unsigned char graphic_set_size_window	(Window* window, iVec2 size);
 unsigned char graphic_get_pos_window	(Window* window, iVec2* vec);
+unsigned char graphic_get_size_window	(Window* window, iVec2* vec);
 unsigned char graphic_window_handler	(Window* window, unsigned long timeout_ms);
 unsigned char graphic_destroy_window	(Window* window);
 

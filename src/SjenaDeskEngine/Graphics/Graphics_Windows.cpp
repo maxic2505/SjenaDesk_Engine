@@ -17,7 +17,7 @@ typedef struct SjenaHandleSlot{
 
 #define SJENA_HANDLE_MGR_SLOT_SIZE 8
 
-typedef struct HWND_MGR{
+typedef struct SjenaHandleMgr{
 	SjenaHandleSlot* slots;
 	int slot_size;
 	int slots_used;
@@ -70,7 +70,7 @@ typedef struct HWND_MGR{
 	// Free slots & reset everything to 0;
 	void destroy(){
 		if(slots)free(slots);
-		memset(this, 0, sizeof(HWND_MGR));
+		memset(this, 0, sizeof(SjenaHandleMgr));
 	}
 
 	int remove(int id) {
@@ -87,7 +87,7 @@ typedef struct HWND_MGR{
 		for (int i = slot_size - 1; i >= 0; i--) {
 			if (slots[i].isEmpty())empty_slots++;
 			else{
-				if(empty_slot == 0)return id;
+				if(empty_slots == 0)return id;
 				else break;
 			}
 		}
@@ -109,9 +109,9 @@ typedef struct HWND_MGR{
 
 		return id;
 	}
-}HWND_MGR;
+}SjenaHandleMgr;
 
-HWND_MGR mgr = {0};
+SjenaHandleMgr mgr = {0};
 
 // https://learn.microsoft.com/de-de/windows/win32/api/winuser/nc-winuser-wndproc
 // CALLBACK for Inputs
@@ -241,9 +241,10 @@ unsigned char Window::register_window(const char* class_name){
 }
 
 // Graphic | Creates a Window | 0 = Success
-unsigned char Window::create(Window_Message msg, WINDOW_MSG_CODE flags, const char* name, long window_style, const long x, const long y, const long width, const long height){
+unsigned char Window::create(Window_Message msg, SJENA_MSG_MASK flags, const char* name, long window_style, const long x, const long y, const long width, const long height){
 	if (!this->is_empty()) return 1;
-	HWND_SLOT slot = {0};
+
+	SjenaHandleSlot slot = {0};
 	slot.hwnd = nullptr;
 	slot.msg_ptr = msg;
 	slot.flags = flags;
@@ -271,17 +272,44 @@ unsigned char Window::set_visibility(const unsigned char visibility){
 	return 0;
 }
 
+unsigned char Window::is_visible() {
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	if (!slot)return 0;
+	return IsWindowVisible(slot->hwnd);
+}
+
 // Graphic | Set/Change a Window pos. | 0 = Success
 unsigned char Window::set_pos(iVec2 pos){
 	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
-	if(!slot)return 1;
-	SetWindowPos(slot->hwnd, NULL, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER);
+	if(!slot || !SetWindowPos(slot->hwnd, NULL, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE))return 1;
 	UpdateWindow(slot->hwnd);
 	return 0;
 }
 
+unsigned char Window::set_size(iVec2 size) {
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	if (!slot || !SetWindowPos(slot->hwnd, NULL, NULL, NULL, size.x, size.y, SWP_NOMOVE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE))return 1;
+	UpdateWindow(slot->hwnd);
+	return 0;
+}
+
+// Graphic | Get Window Pos | The distance is from the top left window corner to top left sides of monitor in pixels
 unsigned char Window::get_pos(iVec2* vec){
-	if(this->is_empty())return 1;
+	if (!vec)return 1;
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	RECT rect = { 0 };
+	if (!slot || !GetWindowRect(slot->hwnd, &rect))return 1;
+	*vec = { rect.left, rect.top };
+	return 0;
+}
+
+unsigned char Window::get_size(iVec2* vec) {
+	if (!vec) return 1;
+	SjenaHandleSlot* slot = mgr.get_slot_by_id(this->id);
+	RECT rect = { 0 };
+	if (!slot || !GetWindowRect(slot->hwnd, &rect)) return 1;
+	*vec = { (rect.right - rect.left), rect.bottom - rect.top };
+	return 0;
 }
 
 unsigned char Window::handler(unsigned long timeout_ms){

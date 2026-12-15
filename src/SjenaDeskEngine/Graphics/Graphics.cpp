@@ -23,13 +23,25 @@ unsigned char graphic_set_visibility(Window* window, const unsigned char visibil
 	return (window) ? window->set_visibility(visibility) : 1;
 }
 
+unsigned char graphic_is_visible(Window* window) {
+	return (window) ? window->is_visible() : 0;
+}
+
 // Graphic | Set/Change a Window pos. | 0 = Success
 unsigned char graphic_set_pos_window(Window* window, iVec2 pos){
 	return (window) ? window->set_pos(pos) : 1;
 }
 
+unsigned char graphic_set_size_window(Window* window, iVec2 size) {
+	return (window) ? window->set_size(size) : 1;
+}
+
 unsigned char graphic_get_pos_window(Window* window, iVec2* vec){
 	return (window && vec) ? window->get_pos(vec) : 1;
+}
+
+unsigned char graphic_get_size_window(Window* window, iVec2* vec) {
+	return (window && vec) ? window->get_size(vec) : 1;
 }
 
 unsigned char graphic_window_handler(Window* window, unsigned long timeout_ms){
