@@ -126,16 +126,16 @@ typedef struct Input{
     SjenaInputHeaderMask header;
 
     #ifdef __cplusplus
-    unsigned char setup(Window* window, SjenaInputHeaderMask settings);
+    unsigned char setup(SjenaWindowID id, SjenaInputHeaderMask settings);
     unsigned char destroy();
-    unsigned char callback(WINDOW_MSG_CODE msg, unsigned long long code, unsigned long long data);
+    unsigned char callback(SjenaMsgMask msg, unsigned long long code, unsigned long long data);
     void handler();
     void reset();
     void full_reset();
     #endif
 }Input;
 
-unsigned char input_callback(void* class_ptr, WINDOW_MSG_CODE msg, unsigned long long code, unsigned long long data);
+unsigned char input_callback(void* class_ptr, SjenaMsgMask msg, unsigned long long code, unsigned long long data);
 void input_handler(Input* input);
 void input_reset(Input* input);
 void input_full_reset(Input* input);

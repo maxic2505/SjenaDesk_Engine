@@ -103,7 +103,7 @@ void Input::full_reset(){
     // Header
     this->header &= (SJENA_INPUT_CONFIG_BG_ALL);
 }
-unsigned char input_callback(void* class_ptr, WINDOW_MSG_CODE msg, unsigned long long code, unsigned long long data){
+unsigned char input_callback(void* class_ptr, SjenaMsgMask msg, unsigned long long code, unsigned long long data){
     return ((Input*)class_ptr)->callback(msg, code, data);
 }
 void input_handler(Input* input){

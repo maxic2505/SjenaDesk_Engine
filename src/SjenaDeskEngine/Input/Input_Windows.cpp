@@ -81,8 +81,10 @@ SjenaKeyCode api_key_map(int code) {
 }
 
 // Registers Devices to a Window and returns the header that got applied
-unsigned char Input::setup(Window* window, unsigned char settings){
-    if(!window || !window->hwnd || !(settings & (SJENA_INPUT_DEVICE_KEYBOARD | SJENA_INPUT_DEVICE_MOUSE))) return 0;
+unsigned char Input::setup(SjenaWindowID id, unsigned char settings){
+    HWND handle = (HWND)sjena_window_mgr_get_handle(id);
+    if(!handle || !(settings & (SJENA_INPUT_DEVICE_KEYBOARD | SJENA_INPUT_DEVICE_MOUSE))) return 0;
+
     unsigned char header = 0;
 
     // Setup
@@ -95,7 +97,7 @@ unsigned char Input::setup(Window* window, unsigned char settings){
         rid_mouse[0].usUsagePage = 0x01;
         rid_mouse[0].usUsage = 0x02;
         rid_mouse[0].dwFlags = ((settings & SJENA_INPUT_SETTING_MOUSE_BG) ? RIDEV_INPUTSINK : 0);
-        rid_mouse[0].hwndTarget = window->hwnd;
+        rid_mouse[0].hwndTarget = handle;
         
         if(RegisterRawInputDevices(rid_mouse, 1, sizeof(RAWINPUTDEVICE))){
             header |= SJENA_INPUT_DEVICE_MOUSE;
@@ -109,7 +111,7 @@ unsigned char Input::setup(Window* window, unsigned char settings){
         rid_kb[0].usUsagePage = 0x01;
         rid_kb[0].usUsage = 0x06;
         rid_kb[0].dwFlags = ((settings & SJENA_INPUT_SETTING_KEYBOARD_BG) ? RIDEV_INPUTSINK : 0);
-        rid_kb[0].hwndTarget = window->hwnd;
+        rid_kb[0].hwndTarget = handle;
         header |= SJENA_INPUT_DEVICE_KEYBOARD;
         if(RegisterRawInputDevices(rid_kb, 1, sizeof(RAWINPUTDEVICE))){
             header |= SJENA_INPUT_DEVICE_KEYBOARD;
@@ -157,9 +159,9 @@ unsigned char Input::destroy(){
     return header;
 }
 
-unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsigned long long data){
+unsigned char Input::callback(SjenaMsgMask msg, unsigned long long code, unsigned long long data){
     // TODO: Optimize and try to check if windows lost focus without global input & if global input blocked because app with admin is in Foreground
-    if((msg & MSG_WINDOW_KILLFOCUS)){
+    if((msg & SJENA_MSG_FOCUS_KILL)){
         if(!(this->header & SJENA_INPUT_SETTING_MOUSE_BG)) this->mouse.reset(0);
         if(!(this->header & SJENA_INPUT_SETTING_KEYBOARD_BG)){
             // Keyboard
@@ -170,7 +172,7 @@ unsigned char Input::callback(WINDOW_MSG_CODE msg, unsigned long long code, unsi
         return 0;
     }
 
-    if(msg & MSG_INPUT){
+    if(msg & SJENA_MSG_INPUT){
         // Get RAWINPUT Struct
         RAWINPUT ri;
         UINT ri_size = sizeof(ri);
