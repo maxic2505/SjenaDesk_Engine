@@ -124,12 +124,19 @@ extern "C"{
 	*/
 	int sjena_window_set_size(SjenaWindowID id, iVec2 size);
 
-	/* Gets the position of the Window with the assigned ID
+	/* Gets the size of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the size to "vec_ptr".
 		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
 	*/
 	int sjena_window_get_size(SjenaWindowID id, iVec2* vec_ptr);
+
+	/* Gets the client area of the Window with the assigned ID
+		- If the ID is invalid, the function will fail.
+		- If the function succeeds, it will return the ID & copy the (size) to "vec_ptr".
+		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+	*/
+	int sjena_window_get_client_area(SjenaWindowID id, iVec2* vec_ptr);
 
 	/* Sets the flags which the WindowCall function can recive.
 		- If the ID is invalid, the function will fail.

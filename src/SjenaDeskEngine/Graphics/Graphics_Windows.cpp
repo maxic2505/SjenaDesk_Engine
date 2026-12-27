@@ -121,7 +121,7 @@ static SjenaHandleMgr mgr = {0};
 // https://learn.microsoft.com/de-de/windows/win32/api/winuser/nc-winuser-wndproc
 // CALLBACK for Inputs
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-	int id = GetWindowLongPtr(hwnd, GWLP_USERDATA);
+	SjenaWindowID id = (SjenaWindowID)GetWindowLongPtr(hwnd, GWLP_USERDATA);
 
 	SjenaMsgMask code = SJENA_MSG_EMPTY;
 	switch (uMsg){
@@ -131,10 +131,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		SjenaHandleSlot* slot = (SjenaHandleSlot*)((CREATESTRUCT*)lParam)->lpCreateParams;
 		SjenaWindowID* id_ptr = (SjenaWindowID*)slot->handle;
 		slot->handle = hwnd;
-		int id = mgr.add(slot);
-		if(id<0)return FALSE;
-		*id_ptr = id;
-		SetWindowLongPtr(hwnd, GWLP_USERDATA, id);
+		int id_temp = mgr.add(slot);
+		if(id_temp<0)return FALSE;
+		*id_ptr = id_temp;
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, id_temp);
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
 	}
 	case WM_DESTROY:{
@@ -341,6 +341,15 @@ int sjena_window_get_size(SjenaWindowID id, iVec2* vec_ptr) {
 	return id;
 }
 
+int sjena_window_get_client_area(SjenaWindowID id, iVec2* vec_ptr) {
+	if (!vec_ptr)return SJENA_ERR_WINDOW_INVALID_PTR;
+	HWND handle = (HWND)mgr.get_handle(id);
+	RECT rect = { 0 };
+	if (!handle || !GetClientRect(handle, &rect)) return SJENA_ERR_WINDOW_INVALID_ID;
+	*vec_ptr = { rect.right, rect.bottom };
+	return id;
+}
+
 int sjena_window_mgr_set_call_flags(SjenaWindowID id, SjenaMsgMask flags) {
 	SjenaHandleSlot* slot = mgr.get_slot(id);
 	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
@@ -375,6 +384,7 @@ int sjena_window_mgr_set_call_ptr(SjenaWindowID id, SjenaWindowCall call_ptr) {
 	SjenaHandleSlot* slot = mgr.get_slot(id);
 	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
 	slot->msg_ptr = call_ptr;
+	return id;
 }
 
 void* sjena_window_mgr_get_handle(SjenaWindowID id) {
