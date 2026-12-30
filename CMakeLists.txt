@@ -8,7 +8,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     src/SjenaDeskEngine/Graphics/Graphics.cpp
     src/SjenaDeskEngine/Input/Input.cpp
     src/SjenaDeskEngine/Math/Vector.cpp
-    src/SjenaDeskEngine/Core.c
+    
 )
 
 # Engine - Windows

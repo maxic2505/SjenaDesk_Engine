@@ -50,13 +50,14 @@ typedef struct SjenaHandleMgr{
 	
 	// Add Slot and return ID. If the ID is smaller than 0, the funktion failed.
 	int add(SjenaHandleSlot* slot){
-		if(!slot || !slot->handle || !slot->msg_ptr) return SJENA_ERR_WINDOW_INVALID_PARAMETER;
+		if (!slot) return SJENA_ERROR_GLOBAL_POINTER_MISSING;
+		if (!slot->handle || !slot->msg_ptr) return SJENA_ERROR_GLOBAL_PARAMETER_MISSING;
 		int free_slot_index = get_free_slot_index();
 
 		// Make room for new Slot if no Slot is available
 		if (free_slot_index < 0) {
 			SjenaHandleSlot* ptr = (SjenaHandleSlot*)realloc((void*)slots, (slot_size + 1) * sizeof(SjenaHandleSlot));
-			if (!ptr)return SJENA_ERR_WINDOW_MEMORY;
+			if (!ptr)return SJENA_ERROR_GLOBAL_MEMORY_FULL;
 			memset(&ptr[slot_size], 0, sizeof(SjenaHandleSlot));
 			slots = ptr;
 			free_slot_index = slot_size++;
@@ -79,7 +80,7 @@ typedef struct SjenaHandleMgr{
 	int remove(int id) {
 		// Get and check index
 		int index = to_index(id);
-		if (index >= slot_size || index < 0)return SJENA_ERR_WINDOW_INVALID_ID;
+		if (index >= slot_size || index < 0)return SJENA_ERROR_WINDOW_ID_INVALID;
 
 		// Reset Slot and update "slots_used"
 		memset(slots + index, 0, sizeof(SjenaHandleSlot));
@@ -119,7 +120,6 @@ typedef struct SjenaHandleMgr{
 static SjenaHandleMgr mgr = {0};
 
 // https://learn.microsoft.com/de-de/windows/win32/api/winuser/nc-winuser-wndproc
-// CALLBACK for Inputs
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	SjenaWindowID id = (SjenaWindowID)GetWindowLongPtr(hwnd, GWLP_USERDATA);
 
@@ -131,10 +131,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		SjenaHandleSlot* slot = (SjenaHandleSlot*)((CREATESTRUCT*)lParam)->lpCreateParams;
 		SjenaWindowID* id_ptr = (SjenaWindowID*)slot->handle;
 		slot->handle = hwnd;
-		int id_temp = mgr.add(slot);
-		if(id_temp<0)return FALSE;
-		*id_ptr = id_temp;
-		SetWindowLongPtr(hwnd, GWLP_USERDATA, id_temp);
+		SjenaWindowID id_buf = mgr.add(slot);
+		*id_ptr = id_buf;
+		if(id_buf<0)return FALSE;
+		SetWindowLongPtr(hwnd, GWLP_USERDATA, id_buf);
 		return DefWindowProc(hwnd, uMsg, wParam, lParam);
 	}
 	case WM_DESTROY:{
@@ -216,6 +216,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 
 
 int sjena_window_handler(DWORD timeout_ms) {
+	if (mgr.slots == nullptr)return 1;
+
 	MsgWaitForMultipleObjectsEx(0, nullptr, timeout_ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 
 	MSG msg;
@@ -231,10 +233,11 @@ int sjena_window_handler(DWORD timeout_ms) {
 
 
 int sjena_window_create(SjenaWindowID* id_ptr, SjenaWindowCall call_ptr, SjenaMsgMask call_flags, const char* class_name, const char* name, const long style, const long x, const long y, const long width, const long height) {
-	if (!id_ptr || !call_ptr || !class_name || !name)return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!id_ptr || !call_ptr)return SJENA_ERROR_GLOBAL_POINTER_MISSING;
+	if (!class_name || !name)return SJENA_ERROR_GLOBAL_PARAMETER_MISSING;
 
 	void* found_handle = mgr.get_handle(*id_ptr);
-	if (found_handle) return SJENA_ERR_WINDOW_STRUCT_NOT_EMPTY;
+	if (found_handle) return SJENA_ERROR_GLOBAL_POINTER_NOT_NULL;
 
 	// Register Class
 	WNDCLASSEXA wc = { 0 };
@@ -248,7 +251,7 @@ int sjena_window_create(SjenaWindowID* id_ptr, SjenaWindowCall call_ptr, SjenaMs
 
 	unsigned char register_error = (RegisterClassExA(&wc) == 0) ? 1 : 0;
 	if (register_error) {
-		if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS)return SJENA_ERR_WINDOW_MEMORY;
+		if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS)return SJENA_ERROR_GLOBAL_UNKNOWN;
 	}
 
 	// Setup Slot
@@ -267,19 +270,19 @@ int sjena_window_create(SjenaWindowID* id_ptr, SjenaWindowCall call_ptr, SjenaMs
 		style,
 		x, y, width, height,
 		NULL, NULL, GetModuleHandle(NULL), &slot);
-	if (!hwnd) return SJENA_ERR_WINDOW_INVALID_PARAMETER;
+	if (!hwnd) return id; // The error from mgr.add() is copied to id
 
 	*id_ptr = id;
 	return id;
 }
 
 int sjena_window_destroy(SjenaWindowID* id_ptr) {
-	if (!id_ptr)return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!id_ptr)return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 
 	SjenaWindowID id_buf = *id_ptr;
 
 	HWND handle = (HWND)mgr.get_handle(id_buf);
-	if (!handle)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
 
 	char class_name[256] = { 0 };
 	int get_class = GetClassNameA(handle, class_name, 256);
@@ -297,92 +300,119 @@ int sjena_window_destroy(SjenaWindowID* id_ptr) {
 
 int sjena_window_set_visibility(SjenaWindowID id, unsigned char visibility) {
 	HWND handle = (HWND)mgr.get_handle(id);
-	if (!handle)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
 	unsigned char set_visible = (visibility == 0) ? 0 : 1;
-	ShowWindow(handle, (set_visible) ? SW_SHOW : SW_HIDE);
+	ShowWindow(handle, (set_visible) ? SW_SHOWNOACTIVATE : SW_HIDE);
 	return set_visible;
 }
 
 int sjena_window_get_visibility(SjenaWindowID id) {
 	HWND handle = (HWND)mgr.get_handle(id);
-	if (!handle)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
 	return IsWindowVisible(handle);
 }
 
 int sjena_window_set_position(SjenaWindowID id, iVec2 pos) {
 	HWND handle = (HWND)mgr.get_handle(id);
-	if (!handle || !SetWindowPos(handle, nullptr, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE))return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
+	if (!SetWindowPos(handle, nullptr, pos.x, pos.y, NULL, NULL, SWP_NOSIZE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE))return SJENA_ERROR_GLOBAL_UNKNOWN;
 	UpdateWindow(handle);
 	return id;
 }
 
 int sjena_window_get_position(SjenaWindowID id, iVec2* vec_ptr) {
-	if (!vec_ptr)return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!vec_ptr)return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 	HWND handle = (HWND)mgr.get_handle(id);
 	RECT rect = { 0 };
-	if (!handle || !GetWindowRect(handle, &rect))return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
+	if (!GetWindowRect(handle, &rect))return SJENA_ERROR_GLOBAL_UNKNOWN;
 	*vec_ptr = { rect.left, rect.top };
 	return id;
 }
 
 int sjena_window_set_size(SjenaWindowID id, iVec2 size) {
 	HWND handle = (HWND)mgr.get_handle(id);
-	if (!handle || !SetWindowPos(handle, NULL, NULL, NULL, size.x, size.y, SWP_NOMOVE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE))return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
+	if (!SetWindowPos(handle, NULL, NULL, NULL, size.x, size.y, SWP_NOMOVE | SWP_NOZORDER | SWP_NOSENDCHANGING | SWP_NOACTIVATE)) return SJENA_ERROR_GLOBAL_UNKNOWN;
 	UpdateWindow(handle);
 	return id;
 }
 
 int sjena_window_get_size(SjenaWindowID id, iVec2* vec_ptr) {
-	if (!vec_ptr) return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!vec_ptr) return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 	HWND handle = (HWND)mgr.get_handle(id);
 	RECT rect = { 0 };
-	if (!handle || !GetWindowRect(handle, &rect)) return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle) return SJENA_ERROR_WINDOW_ID_INVALID;
+	if (!GetWindowRect(handle, &rect))return SJENA_ERROR_GLOBAL_UNKNOWN;
 	*vec_ptr = { (rect.right - rect.left), (rect.bottom - rect.top) };
 	return id;
 }
 
 int sjena_window_get_client_area(SjenaWindowID id, iVec2* vec_ptr) {
-	if (!vec_ptr)return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!vec_ptr)return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 	HWND handle = (HWND)mgr.get_handle(id);
 	RECT rect = { 0 };
-	if (!handle || !GetClientRect(handle, &rect)) return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!handle) return SJENA_ERROR_WINDOW_ID_INVALID;
+	if (!GetClientRect(handle, &rect))return SJENA_ERROR_GLOBAL_UNKNOWN;
 	*vec_ptr = { rect.right, rect.bottom };
 	return id;
 }
 
+int sjena_window_set_maximized(SjenaWindowID id){
+	HWND handle = (HWND)mgr.get_handle(id);
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
+	ShowWindow(handle, SW_MAXIMIZE);
+	return id;
+}
+
+int sjena_window_get_maximized(SjenaWindowID id){
+	return -1;
+}
+
+int sjena_window_set_minimized(SjenaWindowID id){
+	HWND handle = (HWND)mgr.get_handle(id);
+	if (!handle)return SJENA_ERROR_WINDOW_ID_INVALID;
+	ShowWindow(handle, SW_MINIMIZE);
+	return id;
+}
+
+int sjena_window_get_minimized(SjenaWindowID id){
+	return -1;
+}
+
 int sjena_window_mgr_set_call_flags(SjenaWindowID id, SjenaMsgMask flags) {
 	SjenaHandleSlot* slot = mgr.get_slot(id);
-	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!slot)return SJENA_ERROR_WINDOW_ID_INVALID;
 	slot->flags = flags;
 	return id;
 }
 
 int sjena_window_mgr_add_call_flags(SjenaWindowID id, SjenaMsgMask flags) {
 	SjenaHandleSlot* slot = mgr.get_slot(id);
-	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!slot)return SJENA_ERROR_WINDOW_ID_INVALID;
 	slot->flags |= flags;
 	return id;
 }
 
 int sjena_window_mgr_remove_call_flags(SjenaWindowID id, SjenaMsgMask flags) {
 	SjenaHandleSlot* slot = mgr.get_slot(id);
-	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!slot)return SJENA_ERROR_WINDOW_ID_INVALID;
 	slot->flags &= (~flags);
 	return id;
 }
 
 int sjena_window_mgr_get_call_flags(SjenaWindowID id, SjenaMsgMask* mask_ptr) {
-	if (!mask_ptr) return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!mask_ptr) return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 	SjenaHandleSlot* slot = mgr.get_slot(id);
-	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!slot)return SJENA_ERROR_WINDOW_ID_INVALID;
 	*mask_ptr = slot->flags;
 	return id;
 }
 
 int sjena_window_mgr_set_call_ptr(SjenaWindowID id, SjenaWindowCall call_ptr) {
-	if (!call_ptr)return SJENA_ERR_WINDOW_INVALID_PTR;
+	if (!call_ptr)return SJENA_ERROR_GLOBAL_POINTER_MISSING;
 	SjenaHandleSlot* slot = mgr.get_slot(id);
-	if (!slot)return SJENA_ERR_WINDOW_INVALID_ID;
+	if (!slot)return SJENA_ERROR_WINDOW_ID_INVALID;
 	slot->msg_ptr = call_ptr;
 	return id;
 }

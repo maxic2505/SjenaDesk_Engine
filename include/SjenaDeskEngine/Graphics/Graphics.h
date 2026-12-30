@@ -3,19 +3,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "SjenaDeskEngine/Core/Result.h"
 #include "SjenaDeskEngine/Math/Vector.h"
-
-#define SJENADESK_WINDOW_LIB 1
-
-#define WINDOW_MAX_CLASS_SIZE 24
-#define OBJECT_TYPE_BUTTON 6
-#define OBJECT_TYPE_TEXT 2
 
 #ifdef _WIN32
 #include <Windows.h>
 #endif
 
-typedef enum SjenaMsgCode : unsigned long long{
+// Result Extending
+typedef enum SjenaResultWindow {
+	SJENA_ERROR_WINDOW_ID_INVALID _SJENA_ERROR_GLOBAL_NEXT
+}SjenaResultWindow;
+
+typedef unsigned long long SjenaMsgMask;
+
+typedef enum SjenaMsgCode : SjenaMsgMask{
 	SJENA_MSG_EMPTY					= 0ULL,
 	SJENA_MSG_INPUT					= 1ULL<<0,
 	SJENA_MSG_CYCLE_CREATE			= 1ULL<<1,
@@ -37,7 +39,10 @@ typedef enum SjenaMsgCode : unsigned long long{
 	SJENA_MSG_RETURN_CLOSE			= 1ULL<<17
 }SjenaMsgCode;
 
-typedef unsigned long long SjenaMsgMask;
+typedef unsigned long long SjenaWindowMask;
+
+typedef enum SjenaWindowFlags : SjenaWindowMask {
+}SjenaWindowFlags;
 
 // Handle to access Window
 typedef int SjenaWindowID;
@@ -49,18 +54,6 @@ typedef SjenaMsgMask(*SjenaWindowCall)(SjenaMsgMask msg, SjenaWindowID id, unsig
 #define SJENA_MSG_RETURN (SJENA_MSG_RETURN_OK | SJENA_MSG_RETURN_ERROR | SJENA_MSG_RETURN_REQUEST_ACCEPT | SJENA_MSG_RETURN_REQUEST_DENY | SJENA_MSG_RETURN_CLOSE)
 #define SJENA_MSG_WINDOW (SJENA_MSG_WINDOW_MOVE | SJENA_MSG_WINDOW_SIZE | SJENA_MSG_WINDOW_PAINT | SJENA_MSG_WINDOW_ENTERRESIZE | SJENA_MSG_WINDOW_EXITRESIZE)
 
-// Means either false or a Successful work as long as it is positive.
-#define SJENA_WINDOW_OK 0
-
-// Negative output means that there was an error and it couldnt finish.
-#define SJENA_ERR_WINDOW_INVALID_ID -1
-#define SJENA_ERR_WINDOW_INVALID_PTR -2
-#define SJENA_ERR_WINDOW_INVALID_PARAMETER -3
-#define SJENA_ERR_WINDOW_PARAMETER_TO_HIGH -4
-#define SJENA_ERR_WINDOW_PARAMETER_TO_LOW -5
-#define SJENA_ERR_WINDOW_STRUCT_NOT_EMPTY -6
-#define SJENA_ERR_WINDOW_MEMORY	-7
-
 
 #ifdef __cplusplus
 extern "C"{
@@ -68,7 +61,7 @@ extern "C"{
 
 	/* Handles System Messages
 		- It will wait for "timeout_ms" ms except when Input Messages Arrive.
-		- If a System Quit message appears, the return will be 1.
+		- If a system quit message appears or no window exist, the return will be 1.
 		- The default return is 0.
 	*/
 	int sjena_window_handler(DWORD timeout_ms);
@@ -77,35 +70,35 @@ extern "C"{
 		- If the function succeeds, it will return the id.
 		- If "id_ptr" points to a existing ID or NULL, the function will fail.
 		- If "call_ptr", "class_name" or "name" point to NULL, the function will fail.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_create(SjenaWindowID* id_ptr, SjenaWindowCall call_ptr, SjenaMsgMask call_flags, const char* class_name, const char* name, const long style, const long x, const long y, const long width, const long height);
 
 	/* Destroys the Window with the ID and resets "id"
 		- If the window was deleted, it will return the ID that was deleted.
 		- If "id_ptr" points to a non-existent ID or NULL, the function will fail.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_destroy(SjenaWindowID* id_ptr);
 
 	/* Sets the Visibility of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the new visibility ( 0 or 1 ).
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_set_visibility(SjenaWindowID id, unsigned char visibility);
 
 	/* Gets the current Visibility of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the current visibility ( 0 or 1 ).
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_get_visibility(SjenaWindowID id);
 
 	/* Sets the position of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_set_position(SjenaWindowID id, iVec2 pos);
 
@@ -113,36 +106,48 @@ extern "C"{
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the position to "vec_ptr".
 		- The position is the positive distance in pixels to the left and top wall.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_get_position(SjenaWindowID id, iVec2* vec_ptr);
 
 	/* Sets the size of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_set_size(SjenaWindowID id, iVec2 size);
 
 	/* Gets the size of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the size to "vec_ptr".
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_get_size(SjenaWindowID id, iVec2* vec_ptr);
 
 	/* Gets the client area of the Window with the assigned ID
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the (size) to "vec_ptr".
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_get_client_area(SjenaWindowID id, iVec2* vec_ptr);
+	
+	// new*
+	int sjena_window_set_maximized(SjenaWindowID id);
+
+	// new*
+	int sjena_window_get_maximized(SjenaWindowID id);
+
+	// new*
+	int sjena_window_set_minimized(SjenaWindowID id);
+
+	// new*
+	int sjena_window_get_minimized(SjenaWindowID id);
 
 	/* Sets the flags which the WindowCall function can recive.
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the flags to the internal mgr.
 		- This function resets the early flags.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_mgr_set_call_flags(SjenaWindowID id, SjenaMsgMask flags);
 
@@ -150,7 +155,7 @@ extern "C"{
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & add flags to the internal mgr.
 		- This function does not remove the early flags.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_mgr_add_call_flags(SjenaWindowID id, SjenaMsgMask flags);
 
@@ -158,14 +163,14 @@ extern "C"{
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & remove flags to the internal mgr.
 		- This function only removes the flags set in flags.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_mgr_remove_call_flags(SjenaWindowID id, SjenaMsgMask flags);
 
 	/* Gets the flags which the WindowCall function can recive.
 		- If the ID is invalid, the function will fail.
 		- If the function succeeds, it will return the ID & copy the flags insided the mgr to "mask_ptr".
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_mgr_get_call_flags(SjenaWindowID id, SjenaMsgMask* mask_ptr);
 
@@ -173,7 +178,7 @@ extern "C"{
 		- If the ID is invalid, the function will fail and still use the old ptr.
 		- If the function succeeds, it will return the ID & set the new WindowCall to the internal mgr.
 		- This function will fail if the call_ptr is NULL.
-		- If the function fails, it will return a negative ( SJENA_ERR_... ) code.
+		- If the function fails, it will return a negative ( SJENA_ERROR_... ) code.
 	*/
 	int sjena_window_mgr_set_call_ptr(SjenaWindowID id, SjenaWindowCall call_ptr);
 
